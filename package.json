@@ -1,0 +1,35 @@
+{
+  "name": "margin-call-arcade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning scripts/server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
+    "test:papertrade": "node --disable-warning=ExperimentalWarning scripts/check-live-papertrade.mjs",
+    "test:treasury": "forge test",
+    "test:escrow": "forge build --quiet && node --disable-warning=ExperimentalWarning scripts/escrow-integration.mjs",
+    "builder": "node scripts/builder.mjs",
+    "treasury": "node scripts/treasury.mjs",
+    "prestart": "node scripts/browser-build.mjs",
+    "staking": "node scripts/staking.mjs",
+    "postinstall": "node scripts/browser-build.mjs"
+  },
+  "dependencies": {
+    "drand-client": "1.4.2",
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "solc": "0.8.38"
+  },
+  "overrides": {
+    "solc": {
+      "tmp": "0.2.7"
+    }
+  }
+}

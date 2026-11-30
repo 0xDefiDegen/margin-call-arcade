@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#12120f" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta
+      name="description"
+      content="Approve a test-USDC stake, then spin Bitcoin Slots to reveal direction, leverage and take profit."
+    />
+    <title>Bitcoin Slots | Margin Call Arcade</title>
+    <meta property="og:title" content="Bitcoin Slots | Margin Call Arcade" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:description"
+      content="Approve a test-USDC stake and pull the lever to open a Bitcoin position. Four reels reveal the trade."
+    />
+    <meta
+      property="og:image"
+      content="/assets/bitcoin-slots.webp"
+    />
+    <meta property="og:image:width" content="860" />
+    <meta property="og:image:height" content="591" />
+    <meta
+      property="og:image:alt"
+      content="The Bitcoin Slots cabinet with four mechanical reels, a red lever and a gold Spin button."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="./assets/cabinet-mascot.webp" />
+    <link rel="stylesheet" href="./style.css" />
+    <script src="./app.js" type="module"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a href="./" class="brand" aria-label="Margin Call Arcade home"
+        ><span class="brand-mark" aria-hidden="true">M</span>
+        <span>MARGIN CALL<span class="brand-arcade"> ARCADE</span></span></a
+      >
+      <nav aria-label="Arcade sections">
+        <button type="button" data-view="play" aria-current="page">Play</button>
+        <button type="button" data-view="treasury">Treasury</button>
+      </nav>
+      <button type="button" id="wallet-button" class="wallet-button">
+        Link wallet
+      </button>
+    </header>
+    <main class="shell">
+      <section id="view-play" aria-label="Play">
+        <div class="game-grid">
+          <section
+            id="slot-machine"
+            class="cabinet"
+            aria-labelledby="cabinet-title"
+          >
+            <header class="marquee">
+              <span class="marquee-flare" aria-hidden="true">✦</span>
+              <h1 id="cabinet-title">Bitcoin Slots</h1>
+              <span class="marquee-flare" aria-hidden="true">✦</span>
+            </header>
+            <div class="machine">
+              <div class="machine-header">
+                <div class="test-balance">
+                  <span>Test wallet</span>
+                  <strong id="balance">Loading…</strong>
+                </div>
+                <div class="cabinet-pot-display">
+                  <span>Weekly pot</span>
+                  <strong id="cabinet-pot">…</strong>
+                </div>
+              </div>
+              <div class="slot-mechanism">
+                <div class="reels" id="reels" aria-label="Spin result">
+                  <span class="payline" aria-hidden="true"></span>
+                  <div class="reel" data-reel="asset">
+                    <div class="drum-window">
+                      <div class="drum-strip">
+                        <span class="drum-peek" aria-hidden="true">₿</span>
+                        <div class="drum-face">
+                          <span class="drum-icon" aria-hidden="true">₿</span>
+                          <strong id="reel-asset">BTC</strong>
+                        </div>
+                        <span class="drum-peek" aria-hidden="true">₿</span>
+                      </div>
+                    </div>
+                    <span class="drum-label">Market</span>
+                  </div>
+                  <div class="reel" data-reel="direction">
+                    <div class="drum-window">
+                      <div class="drum-strip">
+                        <span class="drum-peek" aria-hidden="true">▼</span>
+                        <div class="drum-face">
+                          <span class="drum-icon" aria-hidden="true"></span>
+                          <strong id="reel-direction">Up/Down</strong>
+                        </div>
+                        <span class="drum-peek" aria-hidden="true">▲</span>
+                      </div>
+                    </div>
+                    <span class="drum-label">Direction</span>
+                  </div>
+                  <div class="reel" data-reel="leverage">
+                    <div class="drum-window">
+                      <div class="drum-strip">
+                        <span class="drum-peek" aria-hidden="true">×</span>
+                        <div class="drum-face">
+                          <span class="drum-icon" aria-hidden="true">×</span>
+                          <strong id="reel-leverage">Boost</strong>
+                        </div>
+                        <span class="drum-peek" aria-hidden="true">×</span>
+                      </div>
+                    </div>
+                    <span class="drum-label">Leverage</span>
+                  </div>
+                  <div class="reel" data-reel="takeProfitPct">
+                    <div class="drum-window">
+                      <div class="drum-strip">
+                        <span class="drum-peek" aria-hidden="true">%</span>
+                        <div class="drum-face">
+                          <span class="drum-icon" aria-hidden="true">%</span>
+                          <strong id="reel-takeProfitPct">Target</strong>
+                        </div>
+                        <span class="drum-peek" aria-hidden="true">%</span>
+                      </div>
+                    </div>
+                    <span class="drum-label">Take profit</span>
+                  </div>
+                </div>
+                <button
+                  id="lever"
+                  type="button"
+                  aria-label="Spin using lever"
+                  disabled
+                >
+                  <span aria-hidden="true" class="lever-grip"></span>
+                </button>
+              </div>
+              <form class="stake-form" id="stake-form">
+                <div class="stake-field">
+                  <div class="stake-heading">
+                    <label for="stake-input">Stake in test USDC</label>
+                    <output id="stake-amount" for="stake-input" aria-live="off">$10</output>
+                  </div>
+                  <div id="stake-selection">
+                    <input
+                      id="stake-input"
+                      name="stake"
+                      type="range"
+                      min="10"
+                      max="1000"
+                      step="1"
+                      value="10"
+                      aria-valuetext="10 test USDC"
+                      aria-describedby="stake-feedback"
+                      disabled
+                    />
+                    <div class="stake-endpoints" aria-hidden="true">
+                      <span>$10</span><span>$1,000</span>
+                    </div>
+                  </div>
+                  <p id="stake-feedback" class="stake-feedback" hidden></p>
+                </div>
+                <button id="approve-trade" type="submit" disabled>
+                  Approve trade
+                </button>
+                <button
+                  class="subtle"
+                  id="cancel-approval"
+                  type="button"
+                  hidden
+                  disabled
+                >
+                  Cancel approval
+                </button>
+                <button
+                  class="subtle"
+                  id="refill"
+                  type="button"
+                  hidden
+                  disabled
+                >
+                  Refill test wallet
+                </button>
+              </form>
+              <div class="spin-row">
+                <button id="spin" type="button" disabled>
+                  <span aria-hidden="true">✦</span>
+                  <span id="spin-text">Spin</span>
+                  <span aria-hidden="true">✦</span>
+                </button>
+                <div class="spin-caption">
+                  <strong id="stake">Test USDC</strong>
+                  <span>Virtual funds with no cash value.</span>
+                </div>
+              </div>
+              <div class="result-strip" id="result-strip" role="status">
+                Loading your test wallet…
+              </div>
+            </div>
+          </section>
+          <details class="market panel" aria-label="Live market">
+            <summary>Bitcoin price</summary>
+            <div class="market-context">
+              <p class="eyebrow">
+                <span class="status-dot" id="feed-dot"></span>
+                <span id="feed-status">Connecting to BTC feed</span>
+              </p>
+              <div class="season">
+                <span class="eyebrow">Weekly reset</span>
+                <strong id="week-reset">Checking schedule…</strong>
+              </div>
+            </div>
+            <div class="market-top">
+              <p class="eyebrow">Bitcoin · Papertrade</p>
+            </div>
+            <h2 id="market-price">—</h2>
+            <p class="market-feed" id="market-feed">Waiting for a price…</p>
+            <p class="market-feed">Papertrade price history</p>
+            <div class="chart" id="chart">
+              <canvas aria-hidden="true"></canvas
+              ><span id="chart-label">Waiting for market data…</span>
+            </div>
+            <div class="chart-time">
+              <span id="chart-start">—</span><span id="chart-end">—</span>
+            </div>
+          </details>
+        </div>
+        <section class="panel history" aria-labelledby="history-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Your activity</p>
+              <h2 id="history-title">Positions</h2>
+            </div>
+            <button type="button" class="subtle" id="rules-button">
+              Trading rules
+            </button>
+          </div>
+          <div id="history"><p class="empty">Loading positions…</p></div>
+        </section>
+      </section>
+      <section id="view-treasury" hidden aria-labelledby="treasury-title">
+        <header class="hero secondary">
+          <div>
+            <p class="eyebrow">On-chain USDC</p>
+            <h1 id="treasury-title">Treasury</h1>
+            <p class="hero-description">
+              <a
+                href="/assets/operator-guide.pdf"
+                target="_blank"
+                rel="noopener"
+                >How prizes and funding work (PDF)</a
+              >
+            </p>
+          </div>
+        </header>
+        <div class="detail-grid">
+          <section class="panel detail-panel" aria-labelledby="jackpot-title">
+            <h2 id="jackpot-title">Jackpot</h2>
+            <div id="treasury"><p class="empty">Checking treasury…</p></div>
+          </section>
+          <section class="panel detail-panel" aria-labelledby="draw-title">
+            <h2 id="draw-title">Weekly draw</h2>
+            <div id="draw"><p class="empty">Checking draw…</p></div>
+          </section>
+        </div>
+        <section
+          class="panel detail-panel history"
+          aria-labelledby="staking-title"
+        >
+          <h2 id="staking-title">Project PAPER stake</h2>
+          <div id="staking"><p class="empty">Checking project stake…</p></div>
+        </section>
+        <section
+          class="panel detail-panel history"
+          aria-labelledby="payout-title"
+        >
+          <h2 id="payout-title">Payout history</h2>
+          <div id="payouts"><p class="empty">Checking payouts…</p></div>
+        </section>
+      </section>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <div class="dialog-header">
+        <h2 id="dialog-title"></h2>
+        <form method="dialog">
+          <button class="subtle" aria-label="Close">Close</button>
+        </form>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+  </body>
+</html>

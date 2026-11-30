@@ -1,0 +1,4 @@
+https://github.com/randa-mu/bls-solidity
+Tag v0.3.0, commit 9e10df92d631fab9c46f0ce9cd5c445f857bedcb
+Files from src/libraries, with the repository's original MIT licence.
+EVMNET public key, domain and signed message from src/demos/EvmnetRegistry.sol.
