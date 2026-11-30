@@ -3,7 +3,7 @@
 ## 1. Entry Qualification Rules
 * Every UTC week runs from **Monday `00:00:00 UTC` to the following Monday `00:00:00 UTC`** (`WEEK = 604,800 seconds`, `FIRST_MONDAY = 345,600`).
 * A player's **first committed spin** during a UTC week qualifies their session for that week's prize draw, regardless of whether the position wins or liquidates.
-* Linking a Privy or external wallet before the Monday `00:00 UTC` cutoff enters that wallet address into the week's canonical draw roster (maximum **1 entry per unique wallet address per week**).
+* Linking an external browser wallet (not a temporary session wallet, whose key is discarded) before the Monday `00:00 UTC` cutoff enters that wallet address into the week's canonical draw roster (maximum **1 entry per unique wallet address per week**).
 
 ## 2. Deterministic Roster Merkle Tree (`src/draw-math.mjs` & `MarginCallVault.sol`)
 * At weekly cutoff, eligible wallet addresses are sorted canonically and hashed into a positional binary Merkle tree:

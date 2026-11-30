@@ -2,8 +2,9 @@
 
 ## Non-Custodial Wallet & Session-Key Rules
 * **Zero Persistent Key Material in Browser Storage:** Neither mnemonic seed phrases nor raw signing keys are ever written to `localStorage`, `sessionStorage`, cookies, or server databases.
-* **Privy Embedded Wallets & Scoped Papertrade Session Keys:**
-  * Privy embedded signers and Papertrade EIP-712 session keys exist strictly inside isolated browser memory closures (or Privy's hardware-isolated cross-origin iframe when `PRIVY_APP_ID` is active).
+* **Temporary Session Wallets & Scoped Papertrade Session Keys:**
+  * The Privy SDK is not bundled. The in-app wallet is a temporary key held only in one browser tab's memory and discarded on reload. It is labelled `session-ephemeral`, refuses to send transactions, is excluded from every USDC draw roster and must never be sent funds. Only a browser wallet whose key the player controls can receive a prize.
+  * Papertrade EIP-712 session keys exist only inside browser memory closures.
   * Papertrade session keys (`RegisterSessionKey`) are scoped strictly to opening and closing positions for the authorized round and cannot withdraw funds.
 * **SIWE Replay & Origin Protection:**
   * Every `/api/wallet/challenge` nonce is single-use, expires in 5 minutes, and is consumed atomically with wallet registration in a single SQLite/D1 batch transaction.

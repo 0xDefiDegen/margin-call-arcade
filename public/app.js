@@ -932,7 +932,7 @@ function vaultAction(
     const provider = activeWalletProvider();
     if (!provider?.request) {
       feedback.textContent =
-        "Link a Privy embedded wallet or open this page with an Ethereum wallet extension to submit the transaction.";
+        "Open this page with an Ethereum wallet extension to submit the transaction.";
       return;
     }
     submit.disabled = true;
@@ -1028,11 +1028,11 @@ async function connectWallet(feedback, action, customProvider = null, meta = {})
   const provider = customProvider || window.ethereum;
   if (!provider?.request) {
     feedback.textContent =
-      "Use Privy Embedded Wallet sign-in above, or open this page in a browser with an Ethereum wallet extension.";
+      "Use the temporary session wallet above, or open this page in a browser with an Ethereum wallet extension.";
     return;
   }
   action.disabled = true;
-  feedback.textContent = customProvider?.isPrivy ? "Signing in with Privy Embedded Wallet…" : "Waiting for your wallet…";
+  feedback.textContent = customProvider?.isEphemeral ? "Creating a temporary session wallet…" : "Waiting for your wallet…";
   try {
     const accounts = await provider.request({ method: "eth_requestAccounts" });
     const address = accounts?.[0];
@@ -1053,11 +1053,11 @@ async function connectWallet(feedback, action, customProvider = null, meta = {})
     const wallet = await request("wallet/verify", {
       address,
       signature,
-      providerType: meta.providerType || (provider.isPrivy ? "privy-embedded" : "injected"),
+      providerType: provider.isEphemeral ? "session-ephemeral" : meta.providerType || (provider.isPrivy ? "privy-embedded" : "injected"),
       privyUserId: meta.privyUserId || provider.privyUserId || null,
       email: meta.email || provider.email || null,
     });
-    if (provider.isPrivy) activePrivyProvider = provider;
+    if (provider.isPrivy || provider.isEphemeral) activePrivyProvider = provider;
     setWallet(wallet.address);
     await openWallet();
     if (!$("view-treasury").hidden) loadTreasury();
@@ -1070,7 +1070,7 @@ async function connectWallet(feedback, action, customProvider = null, meta = {})
 }
 async function openWallet() {
   const target = paragraph("Loading wallet details…");
-  openDialog("Privy & Papertrade Wallet", target);
+  openDialog("Wallet & Papertrade", target);
   try {
     await sessionReady;
     const [wallet, config, status] = await Promise.all([
@@ -1103,13 +1103,13 @@ async function openWallet() {
       const savedPrivy = getPrivyEmbeddedSession();
       const emailInput = el("input");
       emailInput.type = "email";
-      emailInput.placeholder = "Email for Privy Embedded Wallet (optional)";
-      emailInput.value = savedPrivy?.email && savedPrivy.email !== "embedded@privy.local" ? savedPrivy.email : "";
+      emailInput.placeholder = "Label for this session wallet (optional, not verified)";
+      emailInput.value = savedPrivy?.email || "";
       emailInput.style.cssText = "width:100%;padding:0.55rem 0.75rem;margin-bottom:0.5rem;border-radius:6px;border:1px solid rgba(255,255,255,0.22);background:rgba(0,0,0,0.35);color:inherit;font:inherit;";
       privyForm = el("div");
       privyForm.append(emailInput);
 
-      const privyBtn = button("Sign in with Privy Embedded Wallet", () => {
+      const privyBtn = button("Use a temporary session wallet (test play only)", () => {
         const provider = createPrivyEmbeddedProvider({
           email: emailInput.value.trim(),
           appId: config?.privyAppId || null,
@@ -1117,7 +1117,7 @@ async function openWallet() {
           rpcUrl: config?.rpcUrl || "https://rpc.hyperliquid.xyz/evm",
         });
         return connectWallet(feedback, privyBtn, provider, {
-          providerType: "privy-embedded",
+          providerType: provider.isEphemeral ? "session-ephemeral" : "privy-embedded",
           privyUserId: provider.privyUserId,
           email: provider.email,
         });
@@ -1133,22 +1133,22 @@ async function openWallet() {
       status.recentTicketRoundIds ||
       (status.latestTicketRoundId ? [status.latestTicketRoundId] : []);
     const providerLabel = wallet.address
-      ? wallet.providerType === "privy-embedded"
+      ? wallet.providerType === "session-ephemeral"
+        ? "Temporary session wallet (no funds, no prizes)"
+        : wallet.providerType === "privy-embedded"
         ? "Privy Embedded Wallet"
         : wallet.providerType === "privy-external"
           ? "Privy External Wallet"
           : "Browser Extension Wallet"
-      : config?.privyAppId
-        ? `Privy Ready (${config.privyAppId.slice(0, 10)}…)`
-        : "Privy Embedded + EIP-1193 Ready";
+      : "Browser wallet (EIP-1193) or temporary session wallet";
     target.replaceWith(
       paragraph(
-        "Sign in with a Privy Embedded Wallet (instant HyperEVM wallet via email or 1-click session) or link an external browser wallet to connect with Papertrade.",
+        "Link a browser wallet to enter the weekly USDC draw and connect with Papertrade. A temporary session wallet is for test play only: its key lives in this tab, is discarded on reload, cannot enter the draw and must never be sent funds.",
       ),
       fields([
         ["Wallet", wallet.address ? compact(wallet.address) : "Unlinked"],
         ["Provider", providerLabel],
-        ...(wallet.email ? [["Privy Email", wallet.email]] : []),
+        ...(wallet.email ? [["Label (unverified)", wallet.email]] : []),
         ...(wallet.privyUserId ? [["Privy ID", wallet.privyUserId]] : []),
         [
           "Network",

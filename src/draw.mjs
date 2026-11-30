@@ -9,7 +9,9 @@ import { stakingStatus } from './staking.mjs';
 const ELIGIBLE = `SELECT COALESCE(origin_player_id,player_id) AS player_id FROM cabinet_test_positions WHERE created_at>=? AND created_at<?
   UNION SELECT player_id FROM protocol_draw_entries WHERE completed_at>=? AND completed_at<?
   UNION SELECT player_id FROM game_rounds WHERE status IN ('won','lost','push','busted') AND close_at>=? AND close_at<?`;
-const RULES = 'Your first committed spin each UTC week qualifies. Link your wallet before Monday 00:00 UTC to enter once, whatever happens to the position. Verified Papertrade receipts and previously earned entries count towards the same weekly entry. The prize is the USDC funded for that week.';
+const RULES = 'Your first committed spin each UTC week qualifies. Link your wallet before Monday 00:00 UTC to enter once, whatever happens to the position. A temporary session wallet cannot enter, because its key is discarded and a prize sent to it would be lost. Verified Papertrade receipts and previously earned entries count towards the same weekly entry. The prize is the USDC funded for that week.';
+// A temporary session wallet has no recoverable key. It is never placed in a roster that pays USDC.
+const payable = column => `NOT EXISTS(SELECT 1 FROM slot_privy_profiles x WHERE x.address=${column} AND x.provider_type='session-ephemeral')`;
 const cfg = env => isAddress(env.VAULT_ADDRESS || '') ? env.VAULT_ADDRESS.toLowerCase() : null;
 const dollars = raw => raw == null ? null : formatUnits(BigInt(raw),6).replace(/\.0$/,'');
 const span = w => [w,w+WEEK,w,w+WEEK,w,w+WEEK];
@@ -56,7 +58,7 @@ async function advance(env,row,now) {
       db.prepare(`INSERT OR IGNORE INTO slot_draw_entries(week_start,idx,address)
         SELECT ?,row_number() OVER(ORDER BY wallet.address)-1,wallet.address FROM slot_draw_profiles wallet
         JOIN (${ELIGIBLE}) e ON e.player_id=wallet.player_id
-        WHERE wallet.verified_at<? AND EXISTS(SELECT 1 FROM slot_draw_weeks WHERE week_start=? AND status='open') GROUP BY wallet.address`)
+        WHERE wallet.verified_at<? AND ${payable('wallet.address')} AND EXISTS(SELECT 1 FROM slot_draw_weeks WHERE week_start=? AND status='open') GROUP BY wallet.address`)
         .bind(w,...span(w),w+WEEK,w),
       db.prepare(`UPDATE slot_draw_weeks SET status='frozen', frozen_at=?, entries=(SELECT count(*) FROM slot_draw_entries WHERE week_start=?)
         WHERE week_start=? AND status='open'`).bind(now,w,w)
@@ -168,9 +170,9 @@ export async function drawApi(request,env,auth,url) {
       claimableUsdc:stake.pendingUsdc,walletUsdc:stake.walletUsdc,blockNumber:stake.blockNumber??null},history:closed});
   }
   const totals=await db.prepare(`WITH e AS (${ELIGIBLE}) SELECT
-    (SELECT COUNT(DISTINCT address) FROM slot_draw_profiles JOIN e USING(player_id) WHERE verified_at<?) AS entries,
+    (SELECT COUNT(DISTINCT address) FROM slot_draw_profiles JOIN e USING(player_id) WHERE verified_at<? AND ${payable('slot_draw_profiles.address')}) AS entries,
     EXISTS(SELECT 1 FROM e WHERE player_id=? OR player_id IN (
       SELECT p.player_id FROM slot_draw_profiles p JOIN slot_wallets owner ON owner.address=p.address WHERE owner.player_id=? AND p.verified_at<?)) AS qualified,
-    EXISTS(SELECT 1 FROM slot_wallets WHERE player_id=? AND verified_at<?) AS linked`).bind(...span(w),w+WEEK,auth.playerId,auth.playerId,w+WEEK,auth.playerId,w+WEEK).first();
+    EXISTS(SELECT 1 FROM slot_wallets WHERE player_id=? AND verified_at<? AND ${payable('slot_wallets.address')}) AS linked`).bind(...span(w),w+WEEK,auth.playerId,auth.playerId,w+WEEK,auth.playerId,w+WEEK).first();
   return json({weekStart:w,weekEnd:w+WEEK,entries:totals.entries,entered:!!totals.qualified&&!!totals.linked,qualified:!!totals.qualified,requiresWallet:!totals.linked,prizeUsdc:prize,history:closed,rules:RULES});
 }

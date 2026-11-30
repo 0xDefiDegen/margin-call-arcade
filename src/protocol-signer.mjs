@@ -14,15 +14,16 @@ export function createPapertradeSigner() {
 }
 
 function getOrCreateIsolatedSigner(email = '', appId = null) {
-  const cleanEmail = String(email || '').trim().toLowerCase() || 'embedded@privy.local';
+  const label = String(email || '').trim().toLowerCase();
+  const cleanEmail = label || 'session';
   if (isolatedSigners.has(cleanEmail)) {
     return isolatedSigners.get(cleanEmail);
   }
   const wallet = Wallet.createRandom();
   const publicMeta = {
     address: wallet.address.toLowerCase(),
-    email: cleanEmail,
-    privyUserId: 'did:privy:' + wallet.address.slice(2, 18).toLowerCase(),
+    email: label || null,
+    privyUserId: null,
     appId: appId || null,
     createdAt: Date.now()
   };
@@ -54,7 +55,7 @@ export function getPrivyEmbeddedSession() {
       address: active.address,
       email: active.email,
       privyUserId: active.privyUserId,
-      providerType: 'privy-embedded'
+      providerType: 'session-ephemeral'
     };
   } catch {
     return null;
@@ -66,16 +67,19 @@ export function createPrivyEmbeddedProvider({ email = '', appId = null, chainId 
   if (globalThis.privyEmbeddedProvider && typeof globalThis.privyEmbeddedProvider.request === 'function') {
     return globalThis.privyEmbeddedProvider;
   }
+  // Without the Privy SDK this is NOT a Privy wallet. It is a temporary key held only in this
+  // tab's memory and discarded on reload, so it must never hold funds or receive a prize.
   const { wallet, record } = getOrCreateIsolatedSigner(email, appId);
   let activeChainHex = '0x' + Number(chainId || 999).toString(16);
 
   return Object.freeze({
-    isPrivy: true,
-    isPrivyEmbedded: true,
+    isPrivy: false,
+    isPrivyEmbedded: false,
+    isEphemeral: true,
     address: wallet.address.toLowerCase(),
     email: record.email,
-    privyUserId: record.privyUserId,
-    providerType: 'privy-embedded',
+    privyUserId: null,
+    providerType: 'session-ephemeral',
     async request({ method, params = [] } = {}) {
       switch (method) {
         case 'eth_requestAccounts':
@@ -108,18 +112,9 @@ export function createPrivyEmbeddedProvider({ email = '', appId = null, chainId 
           delete cleanTypes.EIP712Domain;
           return await wallet.signTypedData(domain, cleanTypes, message);
         }
-        case 'eth_sendTransaction': {
-          const tx = params?.[0] || {};
-          const response = await fetch(rpcUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] })
-          }).catch(() => null);
-          if (!response?.ok) {
-            throw new Error('Privy embedded wallet requires a reachable HyperEVM RPC endpoint to broadcast live transactions.');
-          }
-          throw new Error('Fund the Privy embedded wallet (' + wallet.address + ') with HyperEVM HYPE gas before broadcasting live transactions to ' + (tx.to || 'vault') + '.');
-        }
+        case 'eth_sendTransaction':
+          // Never invite deposits: this key is lost when the tab closes, and so is anything sent to it.
+          throw new Error('This temporary session wallet cannot send transactions or hold funds. Do not send funds to it: its key is discarded when this tab closes. Link a browser wallet for anything involving real funds.');
         case 'eth_getTransactionReceipt': {
           const response = await fetch(rpcUrl, {
             method: 'POST',

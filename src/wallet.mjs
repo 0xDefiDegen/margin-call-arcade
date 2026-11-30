@@ -3,7 +3,7 @@ import { ApiError, hexRandom, input, json, sha256Hex } from './http.mjs';
 
 const LIFETIME = 90 * 86400;
 const MAX_CHALLENGE_AGE = 5 * 60_000;
-const VALID_PROVIDERS = new Set(['privy-embedded', 'privy-external', 'injected']);
+const VALID_PROVIDERS = new Set(['privy-embedded', 'privy-external', 'injected', 'session-ephemeral']);
 
 function cookieKey(url) { return url.protocol === 'https:' ? '__Host-mca' : 'mca_lan'; }
 
@@ -130,7 +130,7 @@ export async function walletApi(request, env, auth, url) {
   if (!owner) throw new ApiError(409,'The wallet link changed. Reconnect to continue.');
   let profile = null;
   if (data.providerType || data.privyUserId || data.email) {
-    const providerType = VALID_PROVIDERS.has(data.providerType) ? data.providerType : 'privy-embedded';
+    const providerType = VALID_PROVIDERS.has(data.providerType) ? data.providerType : 'injected';
     const privyUserId = typeof data.privyUserId === 'string' ? data.privyUserId.slice(0, 120) : null;
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase().slice(0, 160) : null;
     await ensurePrivyTable(db);
