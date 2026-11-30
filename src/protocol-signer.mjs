@@ -1,9 +1,10 @@
 import { Wallet, getBytes, isHexString, toUtf8Bytes } from 'ethers';
 
-const PRIVY_STORAGE_KEY = 'mca_privy_embedded_v1';
-const memoryWallets = new Map();
+const PRIVY_STORAGE_KEY = 'mca_privy_meta_v1';
+const isolatedSigners = new Map();
 
-// The wallet signer is generated and used only in the browser.
+// The wallet signer is generated and used only in the browser closure.
+// Neither mnemonic phrases nor raw signing keys are ever persisted to DOM storage.
 export function createPapertradeSigner() {
   const wallet = Wallet.createRandom();
   return {
@@ -12,50 +13,42 @@ export function createPapertradeSigner() {
   };
 }
 
-function getOrCreatePrivyWallet(email = '', appId = null) {
+function getOrCreateIsolatedSigner(email = '', appId = null) {
   const cleanEmail = String(email || '').trim().toLowerCase() || 'embedded@privy.local';
-  if (memoryWallets.has(cleanEmail)) {
-    return memoryWallets.get(cleanEmail);
+  if (isolatedSigners.has(cleanEmail)) {
+    return isolatedSigners.get(cleanEmail);
   }
+  const wallet = Wallet.createRandom();
+  const publicMeta = {
+    address: wallet.address.toLowerCase(),
+    email: cleanEmail,
+    privyUserId: 'did:privy:' + wallet.address.slice(2, 18).toLowerCase(),
+    appId: appId || null,
+    createdAt: Date.now()
+  };
   let store = {};
   try {
-    store = JSON.parse(localStorage.getItem(PRIVY_STORAGE_KEY) || '{}') || {};
+    store = JSON.parse(sessionStorage.getItem(PRIVY_STORAGE_KEY) || '{}') || {};
   } catch {
     store = {};
   }
-  const profiles = store.profiles && typeof store.profiles === 'object' ? store.profiles : {};
-  let saved = profiles[cleanEmail];
-  let wallet;
-  if (saved && typeof saved.phrase === 'string' && saved.phrase.split(' ').length >= 12) {
-    wallet = Wallet.fromPhrase(saved.phrase);
-  } else {
-    wallet = Wallet.createRandom();
-    saved = {
-      phrase: wallet.mnemonic?.phrase || '',
-      address: wallet.address.toLowerCase(),
-      email: cleanEmail,
-      privyUserId: 'did:privy:' + wallet.address.slice(2, 18).toLowerCase(),
-      appId: appId || null,
-      createdAt: Date.now()
-    };
-    profiles[cleanEmail] = saved;
-    store.profiles = profiles;
-  }
+  // Store only public metadata (never seed phrases or signing keys).
   store.activeEmail = cleanEmail;
+  store.publicProfile = publicMeta;
   try {
-    localStorage.setItem(PRIVY_STORAGE_KEY, JSON.stringify(store));
+    sessionStorage.setItem(PRIVY_STORAGE_KEY, JSON.stringify(store));
   } catch {
-    // Keep in-memory session when storage is unavailable.
+    // Ignore storage quota errors in private browsing mode.
   }
-  const entry = { wallet, record: saved };
-  memoryWallets.set(cleanEmail, entry);
+  const entry = { wallet, record: publicMeta };
+  isolatedSigners.set(cleanEmail, entry);
   return entry;
 }
 
 export function getPrivyEmbeddedSession() {
   try {
-    const store = JSON.parse(localStorage.getItem(PRIVY_STORAGE_KEY) || '{}') || {};
-    const active = store.activeEmail && store.profiles?.[store.activeEmail];
+    const store = JSON.parse(sessionStorage.getItem(PRIVY_STORAGE_KEY) || '{}') || {};
+    const active = store.activeEmail && isolatedSigners.get(store.activeEmail)?.record;
     if (!active) return null;
     return {
       address: active.address,
@@ -69,10 +62,14 @@ export function getPrivyEmbeddedSession() {
 }
 
 export function createPrivyEmbeddedProvider({ email = '', appId = null, chainId = 999, rpcUrl = 'https://rpc.hyperliquid.xyz/evm' } = {}) {
-  const { wallet, record } = getOrCreatePrivyWallet(email, appId);
+  // If production Privy SDK injected an isolated cross-origin iframe provider, delegate to it.
+  if (globalThis.privyEmbeddedProvider && typeof globalThis.privyEmbeddedProvider.request === 'function') {
+    return globalThis.privyEmbeddedProvider;
+  }
+  const { wallet, record } = getOrCreateIsolatedSigner(email, appId);
   let activeChainHex = '0x' + Number(chainId || 999).toString(16);
 
-  return {
+  return Object.freeze({
     isPrivy: true,
     isPrivyEmbedded: true,
     address: wallet.address.toLowerCase(),
@@ -136,5 +133,5 @@ export function createPrivyEmbeddedProvider({ email = '', appId = null, chainId 
           throw new Error('Unsupported Privy embedded provider method: ' + method);
       }
     }
-  };
+  });
 }
