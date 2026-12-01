@@ -130,7 +130,9 @@ export async function walletApi(request, env, auth, url) {
   if (!owner) throw new ApiError(409,'The wallet link changed. Reconnect to continue.');
   let profile = null;
   if (data.providerType || data.privyUserId || data.email) {
-    const providerType = VALID_PROVIDERS.has(data.providerType) ? data.providerType : 'injected';
+    const claimed = VALID_PROVIDERS.has(data.providerType) ? data.providerType : 'injected';
+    // No Privy SDK is bundled, so a claimed embedded wallet is the in-tab temporary key: keep it out of USDC rosters.
+    const providerType = claimed === 'privy-embedded' ? 'session-ephemeral' : claimed;
     const privyUserId = typeof data.privyUserId === 'string' ? data.privyUserId.slice(0, 120) : null;
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase().slice(0, 160) : null;
     await ensurePrivyTable(db);

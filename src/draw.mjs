@@ -1,4 +1,4 @@
-import { formatUnits, isAddress } from 'ethers';
+import { formatUnits, isAddress, sha256 } from 'ethers';
 import { ApiError, json } from './http.mjs';
 import { tickGame } from './game.mjs';
 import { weekStart, WEEK, MARKET_TIMEOUT } from './game-rules.mjs';
@@ -84,17 +84,23 @@ async function advance(env,row,now) {
       await db.prepare("UPDATE slot_draw_weeks SET status='empty',prize_raw=? WHERE week_start=? AND status='awaiting_seal'").bind(cw.prizeRaw,w).run(); return;
     }
     if (!['sealed','paid'].includes(s) || Number(cw.entrantCount)!==row.entries || cw.rosterRoot?.toLowerCase()!==row.root) return;
-    await db.prepare(`UPDATE slot_draw_weeks SET status=CASE WHEN status='awaiting_seal' THEN 'sealed' ELSE status END,
-      beacon_round=?,prize_raw=?,paid=CASE WHEN tx_hash IS NOT NULL THEN 1 ELSE ? END WHERE week_start=?`).bind(Number(cw.beaconRound),String(cw.prizeRaw),s==='paid'?1:0,w).run();
+    // The contract seals after the week closes and pins a later round. An earlier round was already public.
+    if (beaconTime(Number(cw.beaconRound))<=w+WEEK) return;
+    // A drawn result keeps the round and prize it was drawn with. Only its payment can still change.
+    await db.prepare(`UPDATE slot_draw_weeks SET beacon_round=CASE WHEN status='drawn' THEN beacon_round ELSE ? END,
+      prize_raw=CASE WHEN status='drawn' THEN prize_raw ELSE ? END,paid=CASE WHEN tx_hash IS NOT NULL THEN 1 ELSE ? END,
+      status=CASE WHEN status='awaiting_seal' THEN 'sealed' ELSE status END WHERE week_start=?`).bind(Number(cw.beaconRound),String(cw.prizeRaw),s==='paid'?1:0,w).run();
     row=await saved();
   }
   if (row.status!=='sealed' || beaconTime(row.beacon_round)>now) return;
   const beacon=await verifiedBeacon(row.beacon_round,env.BEACON_FETCH);
   roster??=await readRoster(db,w); tree??=rosterTree(w,roster);
   if (tree.root!==row.root || roster.length!==row.entries) throw new Error('The frozen roster failed verification.');
-  const idx=winningIndex(beacon.randomness,w,row.root,row.entries);
+  // Only the signature is verified. The vault hashes it for randomness, so the relay's own text is not stored.
+  const signature=beacon.signature.toLowerCase(),randomness=sha256('0x'+signature).slice(2);
+  const idx=winningIndex(randomness,w,row.root,row.entries);
   await db.prepare(`UPDATE slot_draw_weeks SET status='drawn',randomness=?,signature=?,winner_idx=?,winner=?,winner_proof=?,drawn_at=?
-    WHERE week_start=? AND status='sealed'`).bind(beacon.randomness,beacon.signature,idx,roster[idx],JSON.stringify(tree.proof(idx)),now,w).run();
+    WHERE week_start=? AND status='sealed'`).bind(randomness,signature,idx,roster[idx],JSON.stringify(tree.proof(idx)),now,w).run();
 }
 
 export async function tickDraw(env,now=Date.now()) {

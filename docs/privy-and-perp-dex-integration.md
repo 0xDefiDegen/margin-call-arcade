@@ -10,7 +10,7 @@
   * Otherwise it creates a random `ethers.Wallet` held only in the tab's memory (`isolatedSigners`). No seed phrase or signing key is written to `localStorage` or `sessionStorage`, so the key is gone on reload. The provider reports `providerType: 'session-ephemeral'`, refuses `eth_sendTransaction`, and its address is excluded from every draw roster (`src/draw.mjs`) so USDC can never be paid to a discarded key. Never send funds to it.
 * **SIWE Challenge & Guest-to-Wallet Ledger Merge (`src/wallet.mjs`):**
   * `POST /api/wallet/challenge` issues a single-use, 5-minute EIP-4361 message bound to `Chain ID: 999` and `url.origin`.
-  * `POST /api/wallet/verify` verifies the ECDSA signature via `ethers.verifyMessage`, atomically links the address in `slot_wallets`, records the client-reported, unverified wallet type and label in `slot_privy_profiles`, and merges any guest test-USDC cabinet positions and draw qualifications into the authenticated owner profile.
+  * `POST /api/wallet/verify` verifies the ECDSA signature via `ethers.verifyMessage`, atomically links the address in `slot_wallets`, records the client-reported, unverified wallet type and label in `slot_privy_profiles` (a claimed `privy-embedded` wallet is stored as `session-ephemeral`, since no Privy SDK is bundled to vouch for its key; EIP-1271 contract-wallet and EIP-6492 signatures are refused), and merges any guest test-USDC cabinet positions and draw qualifications into the authenticated owner profile.
 
 ---
 

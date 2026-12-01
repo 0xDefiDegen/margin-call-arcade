@@ -6,6 +6,7 @@ import {handleRequest} from '../src/app.mjs';
 import {tickDraw,drawApi} from '../src/draw.mjs';
 import {rosterTree,winningIndex,verifiedBeacon,beaconTime,futureRound} from '../src/draw-math.mjs';
 import {weekStart,WEEK} from '../src/game-rules.mjs';
+import {VAULT_USDC,usdcInterface,vaultInterface} from '../src/vault.mjs';
 
 const VECTOR={round:1000000,randomness:'4da14d73e62d0c909d143e61a2adce866f6be3e7a9d58b1e32a95c87e780569c',signature:'139a803860ff6d842b822b8b37eaeccc4e278dd44440535a976530a1a503e85e11d84b824f18e608a85e627e6b1b08322060cbcf7eca1ea78489252907e8473a'};
 const addr = id => '0x'+id.toString(16).padStart(40,'0');
@@ -159,4 +160,83 @@ test('public resources request search exclusion and past points endpoints are re
     assert.equal(response.status,status);
     assert.match(response.headers.get('X-Robots-Tag'),/noindex/);
   }
+});
+
+// A JSON-RPC double for the vault. `chain.week` is whatever the endpoint claims the contract holds.
+function vaultRpc(t,chain) {
+  const one='0x'+'0'.repeat(39)+'1';
+  t.mock.method(globalThis,'fetch',async(_,init)=>Response.json(JSON.parse(init.body).map(({id,method,params})=>{
+    let result;
+    if(method==='eth_chainId') result='0x3e7';
+    if(method==='eth_blockNumber') result='0x10';
+    if(method==='eth_getCode') result='0x6011';
+    if(method==='eth_call') {
+      const {to,data}=params[0];
+      if(to===VAULT_USDC) result=usdcInterface.encodeFunctionResult('balanceOf',[0]);
+      else {
+        const {name}=vaultInterface.parseTransaction({data}).fragment;
+        const w=chain.week;
+        result=vaultInterface.encodeFunctionResult(name,name==='drawWeeks'?[w.prize,w.root,w.count,w.round,w.status,one.replace(/1$/,'0'),0]:
+          [{VERSION:'margin-call-vault-v1',token:VAULT_USDC,operator:one,reserve:one,studio:one,currentWeek:chain.currentWeek}[name]??0]);
+      }
+    }
+    return {jsonrpc:'2.0',id,result};
+  })));
+}
+async function entrants(db,w,count) {
+  for(let n=1;n<=count;n++) {
+    await db.prepare('INSERT INTO slot_wallets VALUES(?,?,?)').bind('v'+n,addr(n),w+10).run();
+    await settled(db,'v'+n,w+10000);
+  }
+  return Array.from({length:count},(_,i)=>addr(i+1));
+}
+
+test('a funded week is never drawn with a beacon round published before that week closed',async t=>{
+  const db=localDB();t.after(()=>db.close());
+  // The public vector was published during this week, so its randomness was known before the roster closed.
+  const w=weekStart(beaconTime(VECTOR.round)),now=w+WEEK+6*60_000;
+  assert.ok(beaconTime(VECTOR.round)<w+WEEK);
+  const env={DB:db,VAULT_ADDRESS:addr(0xa11ce),BEACON_FETCH:async()=>Response.json(VECTOR)};
+  await tickDraw(env,w+100);
+  const wallets=await entrants(db,w,3);
+  vaultRpc(t,{currentWeek:(w+WEEK)/1000,week:{prize:5_000_000,root:rosterTree(w,wallets).root,count:3,round:VECTOR.round,status:1}});
+  await tickDraw(env,now);
+  const row=await db.prepare('SELECT status,winner,beacon_round FROM slot_draw_weeks WHERE week_start=?').bind(w).first();
+  assert.equal(row.status,'awaiting_seal');assert.equal(row.winner,null);assert.equal(row.beacon_round,null);
+});
+
+test('a drawn funded week keeps the beacon round and prize it was drawn with',async t=>{
+  const db=localDB();t.after(()=>db.close());
+  const reveal=beaconTime(VECTOR.round)+100,w=weekStart(reveal-93000)-WEEK;
+  let clock=reveal;t.mock.method(Date,'now',()=>clock);
+  const env={DB:db,VAULT_ADDRESS:addr(0xb0b),BEACON_FETCH:async()=>Response.json(VECTOR)};
+  await tickDraw(env,w+100);
+  const wallets=await entrants(db,w,3),root=rosterTree(w,wallets).root;
+  const chain={currentWeek:(w+WEEK)/1000,week:{prize:5_000_000,root,count:3,round:VECTOR.round,status:1}};
+  vaultRpc(t,chain);
+  await tickDraw(env,reveal);
+  const read=async()=>({...await db.prepare('SELECT * FROM slot_draw_weeks WHERE week_start=?').bind(w).first()});
+  const drawn=await read();
+  assert.equal(drawn.status,'drawn');assert.equal(drawn.beacon_round,VECTOR.round);assert.equal(drawn.prize_raw,'5000000');
+  assert.equal(drawn.winner,wallets[winningIndex(VECTOR.randomness,w,root,3)]);
+  // An endpoint that later reports a different round or prize cannot rewrite the published result.
+  chain.week={...chain.week,round:VECTOR.round+7,prize:1};clock+=11_000;
+  await tickDraw(env,clock);
+  assert.deepEqual(await read(),drawn);
+  // The payout itself is still noticed.
+  chain.week={...chain.week,status:3};clock+=11_000;
+  await tickDraw(env,clock);
+  assert.deepEqual(await read(),{...drawn,paid:1});
+});
+
+test('the stored randomness is the hash of the verified signature, whatever text the relay sends beside it',async t=>{
+  const db=localDB();t.after(()=>db.close());
+  const reveal=beaconTime(VECTOR.round)+100,freeze=beaconTime(VECTOR.round)-93000,w=weekStart(freeze)-WEEK;
+  const env={DB:db,BEACON_FETCH:async()=>Response.json({...VECTOR,randomness:VECTOR.randomness.toUpperCase()+'zz',signature:VECTOR.signature.toUpperCase()})};
+  await tickDraw(env,w+100);
+  const wallets=await entrants(db,w,3);
+  await tickDraw(env,freeze);await tickDraw(env,reveal);
+  const row=await db.prepare('SELECT * FROM slot_draw_weeks WHERE week_start=?').bind(w).first();
+  assert.equal(row.status,'drawn');assert.equal(row.randomness,VECTOR.randomness);assert.equal(row.signature,VECTOR.signature);
+  assert.equal(row.winner,wallets[winningIndex(VECTOR.randomness,w,row.root,3)]);
 });

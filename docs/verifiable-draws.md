@@ -11,11 +11,11 @@
   * **Internal Node:** `keccak256(abi.encodePacked(left, right))` (odd trailing nodes pair with an explicit self-sibling `sibling == node`).
 * The operator seals `(weekStart, rosterRoot, entrantCount)` on-chain via `MarginCallVault.sealWeek()`.
 
-## 3. On-Chain BN254 BLS12-381 drand Verification & Unbiased Selection
+## 3. On-Chain BN254 BLS drand Verification & Unbiased Selection
 * `sealWeek()` pins a future drand round (`GENESIS = 1,727,521,075`, `PERIOD = 3 seconds`):
   `beaconRound = uint64((block.timestamp + 90 - GENESIS) / PERIOD) + 2`
 * Once the League of Entropy drand network publishes `beaconRound`, anyone can call `MarginCallVault.claim(weekStart, signature, winner, index, proof)`:
-  1. `checkedBeacon()` unmarshals the `64`-byte G1 signature and calls `BLS.verifySingle` against the hardcoded drand quicknet G2 public key using domain separation tag `BLS_SIG_BN254G1_XMD:KECCAK-256_SVDW_RO_NUL_`.
+  1. `checkedBeacon()` unmarshals the `64`-byte G1 signature and calls `BLS.verifySingle` against the hardcoded drand evmnet G2 public key using domain separation tag `BLS_SIG_BN254G1_XMD:KECCAK-256_SVDW_RO_NUL_`.
   2. `randomness = sha256(signature)`.
   3. `selectWinner()` performs rejection sampling over `keccak256(abi.encodePacked(randomness, weekStart, root, counter))` with `threshold = addmod(type(uint256).max, 1, count)` to eliminate modulo bias and select `winningIndex = uint32(candidate % count)`.
   4. `contains()` verifies `winner` at `winningIndex` against `rosterRoot` and transfers `draw.prize` USDC directly to `winner`.

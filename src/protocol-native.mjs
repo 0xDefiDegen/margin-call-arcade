@@ -11,6 +11,7 @@ const INTENT_PREFIX = id('papertrade:intent-id:v2');
 
 function typedClose(context, message) {
   return {
+    // 'String' is the venue's actual exchange domain name (as in its published client), not a placeholder.
     domain: { name: 'String', version: '1', chainId: context.chainId, verifyingContract: context.exchange },
     primaryType: 'Close',
     types: { Close: CLOSE_FIELDS },

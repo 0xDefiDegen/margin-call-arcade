@@ -31,6 +31,8 @@ npm test
 npm run treasury -- deploy <OPERATOR_ADDRESS> <RESERVE_ADDRESS> <STUDIO_ADDRESS>
 ```
 
+**Gas note:** deploying the vault needs about 3.34 million gas, which is more than a standard HyperEVM block allows (3 million). Switch the deployer account to HyperEVM big blocks before sending the deployment, then switch it back. Claims (about 282,000 gas) and the other vault calls fit standard blocks.
+
 ## 3. Stake $PAPER, Claim Yield & Fund the Vault (`80 / 15 / 5` Split)
 ```bash
 # Check project PAPER balance, staked PAPER, pending USDC rewards, and wallet USDC on HyperEVM

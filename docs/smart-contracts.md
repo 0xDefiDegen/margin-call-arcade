@@ -1,6 +1,6 @@
 # Smart Contracts (`MarginCallVault.sol`)
 
-`contracts/MarginCallVault.sol` (Solidity `^0.8.30`) is a non-upgradeable, reentrancy-protected HyperEVM USDC prize and revenue-split vault with on-chain **BN254 BLS12-381** signature verification (`contracts/vendor/randamu/BLS.sol`).
+`contracts/MarginCallVault.sol` (Solidity `^0.8.30`) is a non-upgradeable, reentrancy-protected HyperEVM USDC prize and revenue-split vault with on-chain **BN254 BLS** signature verification (`contracts/vendor/randamu/BLS.sol`).
 
 ## Immutable Configuration
 * `VERSION`: `"margin-call-vault-v1"`
@@ -36,7 +36,7 @@
 
 ### `claim(uint64 weekStart, bytes calldata signature, address winner, uint32 index, bytes32[] calldata proof)`
 * Permissionless: any wallet may submit the claim transaction once `beaconRound` is published; the payout always transfers directly to `winner`.
-* Verifies the `64`-byte BN254 G1 BLS signature against the drand quicknet G2 public key (`checkedBeacon`), derives `randomness = sha256(signature)`, computes the unbiased winning index via rejection sampling (`selectWinner`), verifies the positional Merkle inclusion proof (`contains`), marks the week `Status.Paid`, and transfers `draw.prize` USDC to `winner`.
+* Verifies the `64`-byte BN254 G1 BLS signature against the drand evmnet G2 public key (`checkedBeacon`), derives `randomness = sha256(signature)`, computes the unbiased winning index via rejection sampling (`selectWinner`), verifies the positional Merkle inclusion proof (`contains`), marks the week `Status.Paid`, and transfers `draw.prize` USDC to `winner`.
 
 ### `releaseReserve()` & `releaseStudio()`
 * Permissionless triggers that transfer `reserveAccrued` to `reserve` and `studioAccrued` to `studio`.

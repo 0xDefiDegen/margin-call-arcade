@@ -199,6 +199,11 @@ test('an approved builder cannot open, and a historical ETH position retains its
   assert.equal(prepared.status, 200, JSON.stringify(prepared.data));
   const typed = prepared.data.order;
   expected = typed.message;
+  // The venue's exchange domain name really is the literal 'String' (its published client uses it), and this
+  // Close type hash is the constant embedded in the exchange implementation on HyperEVM.
+  assert.deepEqual(typed.domain, { name: 'String', version: '1', chainId: 999, verifyingContract: EXCHANGE });
+  assert.equal(id(TypedDataEncoder.from(typed.types).encodeType('Close')),
+    '0x9cc23a52214afa42e1ae53cdb2e79dc2d0cd33c33faca383ed3b149300adcb13');
   const signature = await key.signTypedData(typed.domain, typed.types, expected);
   const wrong = await wallet.signTypedData(typed.domain, typed.types, expected);
   assert.equal((await request('submit', 'closePositions', { signature: wrong })).status, 403);
