@@ -81,6 +81,16 @@ test('a wallet link and its wallet-type label are stored together or not at all'
   assert.equal((await call('/api/wallet/verify', body)).status, 409);
 });
 
+test('the arcade may only be framed by itself', async t => {
+  const DB = localDB();
+  t.after(() => DB.close());
+  for (const path of ['/healthz', '/api/treasury', '/']) {
+    const res = await handleRequest(new Request(site + path), { DB }, null, () => new Response('page'));
+    const ancestors = /(?:^|;)\s*frame-ancestors ([^;]*)/.exec(res.headers.get('content-security-policy'))?.[1].trim();
+    assert.equal(ancestors, "'self'", path);
+  }
+});
+
 test('every treasury command in the operator runbook is one the CLI accepts', () => {
   const runbook = readFileSync(new URL('../docs/operator-runbook.md', import.meta.url), 'utf8');
   const run = args => execFileSync(process.execPath, ['scripts/treasury.mjs', ...args],

@@ -11,7 +11,7 @@ const SECURITY = {
   'X-Robots-Tag':'noindex, nofollow',
   'X-Content-Type-Options':'nosniff', 'Referrer-Policy':'strict-origin-when-cross-origin',
   'Permissions-Policy':'camera=(), microphone=(), geolocation=()',
-  'Content-Security-Policy':"default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss:; form-action 'self'; frame-ancestors 'self' https://*.chatgpt.com https://chatgpt.com https://*.chatgpt.site"
+  'Content-Security-Policy':"default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: wss:; form-action 'self'; frame-ancestors 'self'"
 };
 function wrap(response,cookie,head) {
   const headers=new Headers(response.headers);
