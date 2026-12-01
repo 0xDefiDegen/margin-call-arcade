@@ -46,11 +46,11 @@ npm run staking -- fund <VAULT_ADDRESS> <CLAIM_TX_HASH> <CLAIM_LOG_INDEX> <USDC_
 ## 4. Direct Yield / Builder Fee Funding & Weekly Draw Settlement
 ```bash
 # Check live vault balances (prize pool, reserve accrued, studio accrued, builder fees)
-npm run treasury -- status
+curl http://127.0.0.1:4488/api/treasury
 
 # Prepare unsigned USDC approve + fundYield or fundBuilderFees transactions
-npm run treasury -- fund-yield <AMOUNT_USDC>
-npm run treasury -- fund-builder <AMOUNT_USDC>
+npm run treasury -- fund-yield <VAULT_ADDRESS> <AMOUNT_USDC>
+npm run treasury -- fund-builder-fees <VAULT_ADDRESS> <AMOUNT_USDC>
 
 # Process due weekly draw in the arcade database and seal the Merkle root on HyperEVM
 curl -X POST http://127.0.0.1:4488/api/draw/run
